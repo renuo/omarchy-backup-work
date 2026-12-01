@@ -47,7 +47,7 @@ The panel lists the steps and ticks off what is done:
 
 *Back up now* starts `backup-work.service`. It runs `restic backup`, then `restic forget` with your retention: a day of hours, two weeks of days, two months of weeks, a year of months. Once a day it also prunes, which frees the space on Google Drive. A failed run is tried again every 15 minutes, four runs at most, since a laptop often wakes without network. *Log* follows its journal, and *Snapshots* lists what is stored.
 
-*Browse and restore* mounts the repository and opens its snapshots in Nautilus. Copy out what you need, then press Ctrl+C in the terminal.
+*Browse and restore* mounts the repository and opens its snapshots in your file manager. Copy out what you need, then press Ctrl+C in the terminal.
 
 *restic shell* opens a terminal with the settings loaded, for any other restic command. To restore a whole folder in place, without touching files that exist:
 

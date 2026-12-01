@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# Records what would be launched.
+
+echo "uwsm-app $*" >>"$FAKE_ARGS"

@@ -201,10 +201,37 @@ state_field() {
   [ ! -f "$STATE/repository" ]
 }
 
+@test "init shows why rclone failed instead of calling the remote missing" {
+  settings 'RESTIC_REPOSITORY=rclone:gdrive:Backups/work'
+  bash "$SCRIPT" password
+  FAKE_RCLONE_REMOTES=gdrive FAKE_RCLONE_ERROR='mise ERROR rclone is not currently active' run bash "$SCRIPT" init
+  [ "$status" -eq 1 ]
+  [[ $output == *"mise ERROR rclone is not currently active"* ]]
+  [[ $output != *"no remote called"* ]]
+  ! grep -q '^restic' "$FAKE_ARGS"
+  [ ! -f "$STATE/repository" ]
+}
+
+@test "state counts a failing rclone as no remote and prints only JSON" {
+  settings 'RESTIC_REPOSITORY=rclone:gdrive:Backups/work'
+  FAKE_RCLONE_REMOTES=gdrive FAKE_RCLONE_ERROR=boom run bash "$SCRIPT" state
+  [ "$status" -eq 0 ]
+  [ "$(jq -c .remoteReady <<<"$output")" = false ]
+}
+
 @test "init needs settings" {
   run bash "$SCRIPT" init
   [ "$status" -eq 1 ]
   [[ $output == "No settings yet"* ]]
+}
+
+@test "browse mounts the repository and opens its snapshots in the folder app" {
+  export XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/run"
+  settings 'RESTIC_REPOSITORY=rclone:gdrive:Backups/work'
+  run bash "$SCRIPT" browse
+  [ "$status" -eq 0 ]
+  grep -qx "restic mount $XDG_RUNTIME_DIR/backup-work-browse | rclone:gdrive:Backups/work | $PASSWORD | " "$FAKE_ARGS"
+  grep -qx "uwsm-app -- xdg-open $XDG_RUNTIME_DIR/backup-work-browse/snapshots" "$FAKE_ARGS"
 }
 
 @test "schedule edits a drop-in from the template and restarts an enabled timer" {

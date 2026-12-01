@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# No waiting in tests.
+
+exit 0

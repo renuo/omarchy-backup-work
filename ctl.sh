@@ -55,8 +55,14 @@ remote_of() {
   return 0
 }
 
+# 1: rclone answered without the remote. 2: rclone failed, and said why on
+# stderr; telling that apart keeps a broken rclone from passing for a missing
+# remote.
 has_remote() {
-  [[ -n $1 ]] && rclone listremotes 2>/dev/null | grep -qxF "$1:"
+  local names
+  [[ -n $1 ]] || return 1
+  names=$(rclone listremotes) || return 2
+  grep -qxF "$1:" <<<"$names"
 }
 
 timestamp() {
@@ -82,7 +88,7 @@ state() {
     --arg paths "$(setting RESTIC_BACKUP_PATHS)" \
     --arg forget "$(setting RESTIC_FORGET_ARGS)" \
     --arg remote "$remote" \
-    --argjson remoteReady "$(has_remote "$remote" && echo true || echo false)" \
+    --argjson remoteReady "$(has_remote "$remote" 2>/dev/null && echo true || echo false)" \
     --argjson initialized "$([[ -n $repository && -f $STATE_DIR/repository && $(cat "$STATE_DIR/repository") == "$repository" ]] && echo true || echo false)" \
     --argjson timerEnabled "$([[ $enabled == enabled ]] && echo true || echo false)" \
     --argjson running "$([[ $active == activating || $active == active || $active == deactivating ]] && echo true || echo false)" \
@@ -149,16 +155,25 @@ stop() {
 # Connects to a repository that exists already, as on a new laptop, and
 # creates one otherwise.
 init() {
-  local remote
+  local remote found=0
   load_settings
   [[ -s $PASSWORD ]] || {
     echo "Create the password first."
     exit 1
   }
   remote=$(remote_of "$RESTIC_REPOSITORY")
-  if [[ -n $remote ]] && ! has_remote "$remote"; then
-    echo "rclone has no remote called '$remote'. Set it up in the rclone panel first."
-    exit 1
+  if [[ -n $remote ]]; then
+    has_remote "$remote" 2>&1 || found=$?
+    case $found in
+    1)
+      echo "rclone has no remote called '$remote'. Set it up in the rclone panel first."
+      exit 1
+      ;;
+    2)
+      echo "rclone could not list its remotes, see above."
+      exit 1
+      ;;
+    esac
   fi
   echo "Repository: $RESTIC_REPOSITORY"
   echo
@@ -188,7 +203,7 @@ browse() {
   mkdir -p "$dir"
   echo "Backups are at $dir/snapshots while this runs. Copy out what you need, then press Ctrl+C."
   echo
-  (sleep 5 && uwsm-app -- nautilus "$dir/snapshots" >/dev/null 2>&1) &
+  (sleep 5 && uwsm-app -- xdg-open "$dir/snapshots" >/dev/null 2>&1) &
   restic mount "$dir"
 }
 

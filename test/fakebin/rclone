@@ -1,7 +1,12 @@
 #!/bin/bash
 
-# `rclone listremotes` prints one "<name>:" per word of $FAKE_RCLONE_REMOTES.
+# `rclone listremotes` prints one "<name>:" per word of $FAKE_RCLONE_REMOTES,
+# or fails with $FAKE_RCLONE_ERROR when that is set.
 
 echo "$*" >>"$FAKE_ARGS"
+if [[ $1 == listremotes && -n ${FAKE_RCLONE_ERROR:-} ]]; then
+  echo "$FAKE_RCLONE_ERROR" >&2
+  exit 1
+fi
 [[ $1 == listremotes ]] && for name in ${FAKE_RCLONE_REMOTES:-}; do echo "$name:"; done
 exit 0
